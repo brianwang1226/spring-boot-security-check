@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Is Your Spring Boot App Secure? — 10-Question Self-Check</title>
+<meta name="description" content="10 questions, 1 minute. Score your Spring Boot app and get a fix-it checklist.">
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3}
+main{max-width:640px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:28px;line-height:1.25} .sub{color:#8b949e}
+code{font-family:ui-monospace,monospace;color:#7ee787}
+button{display:block;width:100%;text-align:left;margin:10px 0;padding:14px 16px;border:1px solid #30363d;border-radius:10px;background:#161b22;color:#e6edf3;font-size:16px;cursor:pointer}
+button:hover{border-color:#7ee787}
+#bar{height:6px;background:#21262d;border-radius:3px;margin:18px 0}
+#fill{height:100%;width:0;background:#3fb950;border-radius:3px;transition:width .3s}
+.fb{padding:12px 14px;border-radius:10px;background:#161b22;border-left:4px solid #d29922}
+.score{font-size:56px;font-weight:700}
+li{margin:8px 0;line-height:1.5} a{color:#58a6ff}
+.cta{text-align:center;background:#238636;border:0;font-weight:600}
+</style></head><body><main>
+<div id="app"></div>
+<script>
+const Q=[
+["Where do your database passwords live?",[["Injected via env vars / config center",10],["Plaintext in config, but the repo is private",5],["Hardcoded in code",0]],"Private repos leak too (offboarding, accidental public, logs). A secret in code is already exposed — rotate first, then refactor.","Move secrets to env vars/config center and rotate anything that ever touched git."],
+["How do you build SQL for user lookups?",[["Prepared statements / parameter binding",10],["MyBatis ${} substitution",0],["String-concatenating user input",0]],"${} and concatenation are both injectable. Use #{} / parameter binding everywhere.","Replace ${} and string-built SQL with parameter binding."],
+["How is API authorization configured?",[["Deny by default, allow per endpoint",10],["Most endpoints need a token, a few were forgotten",5],["permitAll everywhere, for convenience",0]],"One forgotten endpoint is an unlocked door; permitAll means no door at all.","Default-deny in SecurityFilterChain; allowlist endpoints explicitly."],
+["Which Actuator endpoints are exposed?",[["Only health/info, internal network",10],["env/beans exposed but behind login",5],["include: \"*\" — everything",0]],"env leaks config, heapdump leaks memory. Exposing all is handing over data.","Expose only health/info; keep Actuator off the public network."],
+["How are passwords stored?",[["BCrypt / Argon2",10],["Salted MD5/SHA",5],["Plaintext or NoOp",0]],"MD5 is too fast to protect passwords; plaintext is one leak from total loss.","Migrate to BCrypt/Argon2 with rehash-on-login."],
+["How strong is your JWT signing key?",[["32+ random chars, from env vars",10],["A memorable string",5],["Hardcoded, like secret123",0]],"Weak keys can be cracked offline to forge any user's token.","Generate a 256-bit+ random key; inject via env, rotate on suspicion."],
+["How is CORS configured?",[["Only my own frontend domains",10],["allowedOrigins \"*\" without credentials",5],["\"*\" with credentials allowed",0]],"Wildcard + credentials lets any site call your API with the user's login.","Allowlist exact origins; never combine \"*\" with credentials."],
+["What do error responses return to the frontend?",[["Error code + friendly message; details in logs",10],["The exception message",5],["The full stack trace",0]],"Stack traces hand attackers your packages, SQL and paths — a free map.","Return generic errors; log details server-side only."],
+["What goes into your logs?",[["IDs and status only",10],["Full request parameters",5],["Passwords / tokens",0]],"Logs are a top leak source; a token in logs is a key taped to the wall.","Mask secrets and PII before logging; audit existing log files."],
+["What did you turn off before launch?",[["Debug, H2 console, detailed error pages",10],["Only debug",5],["Nothing — handy for troubleshooting",0]],"H2 console and debug endpoints in production are backdoors.","Disable debug/H2/detailed errors in the prod profile; verify at deploy."]];
+const app=document.getElementById('app');let i=0,score=0,fixes=[];
+function start(){i=0;score=0;fixes=[];app.innerHTML=`<h1>Is your Spring Boot app secure?</h1><p class="sub">10 questions · 1 minute · get a score and a fix-it checklist.</p><button class="cta" onclick="ask()">Start the check</button>`}
+function ask(){if(i>=Q.length)return result();const q=Q[i];
+app.innerHTML=`<p class="sub">${i+1} / ${Q.length}</p><div id="bar"><div id="fill" style="width:${i/Q.length*100}%"></div></div><h1>${q[0]}</h1>`+
+q[1].map((o,n)=>`<button onclick="pick(${n})">${o[0]}</button>`).join('')}
+function pick(n){const q=Q[i],pts=q[1][n][1];score+=pts;if(pts<10)fixes.push(q[3]);
+app.innerHTML=`<h1>${q[0]}</h1><p class="fb">${pts===10?'✅':'⚠️'} ${q[2]}</p><button class="cta" onclick="i++;ask()">${i===Q.length-1?'See my score':'Next'}</button>`}
+function result(){const grade=score>=90?'Hardened 💪':score>=70?'A few holes':score>=40?'Door not fully shut':'Wide open — do not ship yet';
+const list=fixes.length?fixes.map(f=>`<li>${f}</li>`).join(''):'<li>Nothing to fix from this check. Keep it that way.</li>';
+app.innerHTML=`<p class="sub">Your score</p><div class="score">${score}<span class="sub">/100</span></div><h1>${grade}</h1>
+<h2>Fix-it checklist</h2><ul>${list}</ul>
+<button onclick="copyList()">📋 Copy my checklist</button>
+<button onclick="share()">Send this to your backend teammate</button>
+<button onclick="start()">Retake</button>
+<p class="sub">Want the full 19-class audit (CSRF, XXE, deserialization, SpEL, cookie flags…)? See the <a href="https://brianwang1226.github.io/spring-boot-agent-skills/">Spring Boot agent skills</a>.</p>`}
+function copyList(){navigator.clipboard.writeText('Spring Boot security check: '+score+'/100\n'+fixes.map(f=>'- '+f).join('\n'));alert('Checklist copied')}
+function share(){const t='I scored '+score+'/100 on the Spring Boot security check. Try it:';if(navigator.share)navigator.share({title:document.title,text:t,url:location.href});else{navigator.clipboard.writeText(t+' '+location.href);alert('Share text copied')}}
+start();
+</script></main></body></html>
