@@ -30,22 +30,27 @@ const Q=[
 ["What do error responses return to the frontend?",[["Error code + friendly message; details in logs",10],["The exception message",5],["The full stack trace",0]],"Stack traces hand attackers your packages, SQL and paths — a free map.","Return generic errors; log details server-side only."],
 ["What goes into your logs?",[["IDs and status only",10],["Full request parameters",5],["Passwords / tokens",0]],"Logs are a top leak source; a token in logs is a key taped to the wall.","Mask secrets and PII before logging; audit existing log files."],
 ["What did you turn off before launch?",[["Debug, H2 console, detailed error pages",10],["Only debug",5],["Nothing — handy for troubleshooting",0]],"H2 console and debug endpoints in production are backdoors.","Disable debug/H2/detailed errors in the prod profile; verify at deploy."]];
-const app=document.getElementById('app');let i=0,score=0,fixes=[];
-function start(){i=0;score=0;fixes=[];app.innerHTML=`<h1>Is your Spring Boot app secure?</h1><p class="sub">10 questions · 1 minute · get a score and a fix-it checklist.</p><button class="cta" onclick="ask()">Start the check</button>`}
+const app=document.getElementById('app');let i=0,picks=[];
+function start(){i=0;picks=[];app.innerHTML=`<h1>Is your Spring Boot app secure?</h1><p class="sub">10 questions · 1 minute · get a score and a fix-it checklist.</p><button class="cta" onclick="ask()">Start the check</button>`}
 function ask(){if(i>=Q.length)return result();const q=Q[i];
 app.innerHTML=`<p class="sub">${i+1} / ${Q.length}</p><div id="bar"><div id="fill" style="width:${i/Q.length*100}%"></div></div><h1>${q[0]}</h1>`+
-q[1].map((o,n)=>`<button onclick="pick(${n})">${o[0]}</button>`).join('')}
-function pick(n){const q=Q[i],pts=q[1][n][1];score+=pts;if(pts<10)fixes.push(q[3]);
-app.innerHTML=`<h1>${q[0]}</h1><p class="fb">${pts===10?'✅':'⚠️'} ${q[2]}</p><button class="cta" onclick="i++;ask()">${i===Q.length-1?'See my score':'Next'}</button>`}
-function result(){const grade=score>=90?'Hardened 💪':score>=70?'A few holes':score>=40?'Door not fully shut':'Wide open — do not ship yet';
+q[1].map((o,n)=>`<button onclick="pick(${n})">${o[0]}</button>`).join('')+
+(i>0?`<button onclick="i--;picks.pop();ask()">← Back</button>`:'')}
+function pick(n){const q=Q[i],pts=q[1][n][1];picks.push(n);
+app.innerHTML=`<h1>${q[0]}</h1>`+
+q[1].map((o,m)=>`<button disabled style="${m===n?'border-color:#7ee787;font-weight:600':'opacity:.55'}">${m===n?'✓ ':''}${o[0]}</button>`).join('')+
+`<p class="fb">${pts===10?'✅':'⚠️'} ${q[2]}</p><button class="cta" onclick="i++;ask()">${i===Q.length-1?'See my score':'Next'}</button>`+
+`<button onclick="picks.pop();ask()">← Back</button>`}
+function result(){let score=0,fixes=[];picks.forEach((n,k)=>{const pts=Q[k][1][n][1];score+=pts;if(pts<10)fixes.push(Q[k][3])});window._score=score;window._fixes=fixes;
+const grade=score>=90?'Hardened 💪':score>=70?'A few holes':score>=40?'Door not fully shut':'Wide open — do not ship yet';
 const list=fixes.length?fixes.map(f=>`<li>${f}</li>`).join(''):'<li>Nothing to fix from this check. Keep it that way.</li>';
 app.innerHTML=`<p class="sub">Your score</p><div class="score">${score}<span class="sub">/100</span></div><h1>${grade}</h1>
 <h2>Fix-it checklist</h2><ul>${list}</ul>
-<button onclick="copyList()">📋 Copy my checklist</button>
-<button onclick="share()">Send this to your backend teammate</button>
+<button id="copyBtn" onclick="copyList(this)">📋 Copy my checklist</button>
+<button id="shareBtn" onclick="share(this)">Send this to your backend teammate</button>
 <button onclick="start()">Retake</button>
 <p class="sub">Want the full 19-class audit (CSRF, XXE, deserialization, SpEL, cookie flags…)? See the <a href="https://brianwang1226.github.io/spring-boot-agent-skills/">Spring Boot agent skills</a>.</p>`}
-function copyList(){navigator.clipboard.writeText('Spring Boot security check: '+score+'/100\n'+fixes.map(f=>'- '+f).join('\n'));alert('Checklist copied')}
-function share(){const t='I scored '+score+'/100 on the Spring Boot security check. Try it:';if(navigator.share)navigator.share({title:document.title,text:t,url:location.href});else{navigator.clipboard.writeText(t+' '+location.href);alert('Share text copied')}}
+function copyList(btn){navigator.clipboard.writeText('Spring Boot security check: '+window._score+'/100\n'+window._fixes.map(f=>'- '+f).join('\n'));btn.textContent='✓ Copied'}
+function share(btn){const t='I scored '+window._score+'/100 on the Spring Boot security check. Try it:';if(navigator.share)navigator.share({title:document.title,text:t,url:location.href});else{navigator.clipboard.writeText(t+' '+location.href);btn.textContent='✓ Share text copied'}}
 start();
 </script></main></body></html>
